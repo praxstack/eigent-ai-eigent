@@ -80,6 +80,8 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Setup Python
         if: ${{ !matrix.self_hosted }}
@@ -96,7 +98,7 @@ jobs:
         run: npm install -g bun
 
       - name: Install Dependencies
-        run: npm install
+        run: npm ci
 
       # Verify Electron installation on macOS
       - name: Verify Electron Installation (macOS)
@@ -388,7 +390,7 @@ jobs:
           files: |
             gh-release-assets/*
 
-      # Extract version from tag (e.g., v0.0.85 -> 1.0.9)
+      # Extract version from tag (e.g., vX.Y.Z -> X.Y.Z)
       - name: Extract version
         if: startsWith(github.ref, 'refs/tags/')
         id: version
