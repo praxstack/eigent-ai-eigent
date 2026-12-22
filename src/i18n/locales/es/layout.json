@@ -51,6 +51,10 @@
   "projects": "Sesiones",
   "agents": "Agentes",
   "mcp-tools": "MCP y herramientas",
+  "get-started": "Primeros pasos",
+  "get-started-model": "Configura tu modelo",
+  "get-started-connectors": "Conecta herramientas (opcional)",
+  "get-started-session": "Inicia tu primera sesión",
   "connectors": "Conectores",
   "connectors-description": "Gestionar motores de búsqueda, herramientas MCP e integraciones del navegador.",
   "channels": "Canales",
@@ -1727,5 +1731,7 @@
   "enter-model-key-cta": "Introducir clave",
   "workspace-version-unavailable": "Historial de versiones no disponible",
   "workspace-version-unavailable-nested": "El historial de versiones no está disponible para este Espacio porque su carpeta está dentro de otro repositorio Git.",
-  "log-in-to-your-account": "Inicia sesión en tu cuenta"
+  "log-in-to-your-account": "Inicia sesión en tu cuenta",
+  "continue-in-browser": "Continuar en el navegador",
+  "redirecting-to-login": "Redirigiendo…"
 }

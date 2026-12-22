@@ -53,6 +53,10 @@
   "projects": "会话",
   "agents": "智能体",
   "mcp-tools": "MCP & 工具",
+  "get-started": "快速上手",
+  "get-started-model": "设置模型",
+  "get-started-connectors": "连接工具（可选）",
+  "get-started-session": "开始首次会话",
   "connectors": "连接器",
   "connectors-description": "管理搜索引擎、MCP 工具和浏览器集成。",
   "channels": "频道",
@@ -1681,5 +1685,7 @@
   "space-emoji-load-failed": "无法加载表情。请检查网络连接。",
   "workspace-version-unavailable": "版本历史不可用",
   "workspace-version-unavailable-nested": "此 Space 的文件夹位于另一个 Git 仓库中，因此无法使用版本历史。",
-  "log-in-to-your-account": "登录你的账号"
+  "log-in-to-your-account": "登录你的账号",
+  "continue-in-browser": "在浏览器中继续登录",
+  "redirecting-to-login": "正在跳转…"
 }

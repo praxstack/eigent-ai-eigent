@@ -53,6 +53,10 @@
   "projects": "工作階段",
   "agents": "智能體",
   "mcp-tools": "MCP & 工具",
+  "get-started": "快速上手",
+  "get-started-model": "設定模型",
+  "get-started-connectors": "連接工具（選用）",
+  "get-started-session": "開始首次工作階段",
   "connectors": "連接器",
   "connectors-description": "管理搜尋引擎、MCP 工具與瀏覽器整合。",
   "channels": "頻道",
@@ -1681,5 +1685,7 @@
   "space-emoji-load-failed": "無法載入表情符號。請檢查網路連線。",
   "workspace-version-unavailable": "版本歷史無法使用",
   "workspace-version-unavailable-nested": "此 Space 的資料夾位於另一個 Git 儲存庫中，因此無法使用版本歷史。",
-  "log-in-to-your-account": "登入你的帳戶"
+  "log-in-to-your-account": "登入你的帳戶",
+  "continue-in-browser": "在瀏覽器中繼續登入",
+  "redirecting-to-login": "正在重新導向…"
 }

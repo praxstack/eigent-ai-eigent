@@ -51,6 +51,10 @@
   "projects": "セッション",
   "agents": "エージェント",
   "mcp-tools": "MCP & ツール",
+  "get-started": "はじめに",
+  "get-started-model": "モデルを設定",
+  "get-started-connectors": "ツールを接続（任意）",
+  "get-started-session": "最初のセッションを開始",
   "connectors": "コネクタ",
   "connectors-description": "検索エンジン、MCPツール、ブラウザ連携を管理します。",
   "channels": "チャンネル",
@@ -1681,5 +1685,7 @@
   "enter-model-key-cta": "キーを入力",
   "workspace-version-unavailable": "バージョン履歴は利用できません",
   "workspace-version-unavailable-nested": "この Space のフォルダは別の Git リポジトリ内にあるため、バージョン履歴は利用できません。",
-  "log-in-to-your-account": "アカウントにログイン"
+  "log-in-to-your-account": "アカウントにログイン",
+  "continue-in-browser": "ブラウザで続ける",
+  "redirecting-to-login": "リダイレクト中…"
 }
