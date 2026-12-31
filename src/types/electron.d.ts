@@ -115,6 +115,9 @@ interface ElectronAPI {
       failure: import('@/shared/subframeLoadFailure').SubframeLoadFailure
     ) => void
   ) => () => void;
+  onPreviewGuestPointerDown: (
+    callback: (guestWebContentsId: number) => void
+  ) => () => void;
   getPlatform: () => string;
   getHomeDir: () => Promise<string>;
   createWebView: (id: string, url: string) => Promise<any>;
@@ -316,6 +319,7 @@ interface ElectronAPI {
   ) => Promise<import('@/shared/brainStreamRelay').BrainStreamRelayReadResult>;
   brainStreamRelayCancel?: (streamId: string) => Promise<boolean>;
   getDesktopInstanceId: (legacyRendererId?: string) => Promise<string>;
+  getDesktopDeviceName?: () => Promise<string>;
   restartBackend: () => Promise<{ success: boolean; error?: string }>;
   onInstallDependenciesStart: (callback: () => void) => void;
   onInstallDependenciesLog: (

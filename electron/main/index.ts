@@ -76,6 +76,7 @@ import {
   describeAttachment,
   readAttachmentImage,
 } from './attachmentPreview';
+import { renderAuthCallbackPage } from './authCallbackPage';
 import {
   backendFileDownloadUrl,
   DOWNLOAD_BACKEND_FILE_CHANNEL,
@@ -98,7 +99,10 @@ import {
   resolveNativeMenuLocale,
 } from './commands/nativeMenuMessages';
 import { copyBrowserData } from './copy';
-import { getOrCreateDesktopInstanceId } from './desktopIdentity';
+import {
+  getDesktopDeviceName,
+  getOrCreateDesktopInstanceId,
+} from './desktopIdentity';
 import {
   getDefaultDeviceSettingsStore,
   registerDeviceSettingsIpcHandlers,
@@ -136,6 +140,7 @@ import {
 } from './modelConfigurations';
 import { setRoundedCorners } from './native/macos-window';
 import { confirmNativeQuit } from './nativeQuitGuard';
+import { forwardPreviewGuestPresses } from './previewGuestPointer';
 import { RendererAppCommandCoordinator } from './rendererAppCommandCoordinator';
 import { registerReviewChangesIpcHandlers } from './reviewChanges';
 import {
@@ -181,6 +186,7 @@ import {
   loadWindowStartupState,
   persistWindowState,
   resolveWindowStartupState,
+  showRestoredWindow,
   type PersistedWindowStateV2,
 } from './windowState';
 import {
@@ -699,8 +705,7 @@ function createSessionAppWindow(
         log.error('[MacOS] Failed to apply rounded corners:', error);
       }
     }
-    if (placement.shouldMaximize) sessionWindow.maximize();
-    else sessionWindow.show();
+    showRestoredWindow(sessionWindow, placement.shouldMaximize);
   });
 
   const route = sessionWindowRoute(target);
@@ -1030,6 +1035,12 @@ app.commandLine.appendSwitch('renderer-process-limit', '8');
 // Disable Fontations (Rust-based font engine) to prevent crashes on macOS
 app.commandLine.appendSwitch('disable-features', 'Fontations');
 
+// The Windows package has no dxcompiler.dll (config/before-sign.cjs), so have
+// WebGPU pages compile their shaders with d3dcompiler_47.dll instead.
+if (process.platform === 'win32') {
+  app.commandLine.appendSwitch('disable-dawn-features', 'use_dxc');
+}
+
 // ==================== Proxy configuration ====================
 // Read proxy from global .env file on startup
 proxyUrl = readGlobalEnvKey('HTTP_PROXY');
@@ -1227,23 +1238,23 @@ async function startAuthCallbackServer() {
 
     if (url.pathname === '/auth/callback') {
       const token = url.searchParams.get('token');
-      log.info('Auth callback URL:', req.url);
       log.info('Auth callback token present:', !!token);
       log.info('Auth callback win available:', !!win && !win.isDestroyed());
 
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      res.end(`
-        <!DOCTYPE html>
-        <html><head><title>Login Successful</title>
-        <style>
-          body { font-family: -apple-system, system-ui, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #f4f4f9; color: #333; }
-          .container { padding: 40px; background: white; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); text-align: center; }
-        </style></head>
-        <body><div class="container">
-          <h1>Login Successful</h1>
-          <p>You can close this tab and return to Eigent.</p>
-        </div></body></html>
-      `);
+      res.end(
+        token
+          ? renderAuthCallbackPage({
+              status: 'success',
+              title: "You're signed in",
+              message: 'You can close this tab and go back to Eigent.',
+            })
+          : renderAuthCallbackPage({
+              status: 'error',
+              title: "Sign-in didn't finish",
+              message: 'Go back to Eigent and try signing in again.',
+            })
+      );
 
       if (token && win && !win.isDestroyed()) {
         log.info('Auth callback received token');
@@ -1270,8 +1281,8 @@ const setupSingleInstanceLock = () => {
   // creating a window where a second instance could start. We only need
   // to register the event handlers.
   app.on('second-instance', (event, argv) => {
-    log.info('second-instance', argv);
     const url = argv.find((arg) => arg.startsWith('eigent://'));
+    log.info('second-instance', { hasProtocolUrl: Boolean(url) });
     if (url) handleProtocolUrl(url);
     if (win) win.show();
   });
@@ -1678,6 +1689,12 @@ function registerIpcHandlers() {
     return resolveDesktopInstanceId(
       typeof legacyRendererId === 'string' ? legacyRendererId : null
     );
+  });
+  ipcMain.handle('get-desktop-device-name', (event) => {
+    if (!isAppRendererFrame(event)) {
+      throw new Error('Desktop identity is restricted to the app renderer');
+    }
+    return getDesktopDeviceName();
   });
   ipcMain.handle(
     'set-local-file-preview-roots',
@@ -3724,15 +3741,10 @@ async function createWindowInternal() {
       prebuiltBinDir,
       process.platform === 'win32' ? 'uv.exe' : 'uv'
     );
-    const bunPath = path.join(
-      prebuiltBinDir,
-      process.platform === 'win32' ? 'bun.exe' : 'bun'
-    );
     const pyvenvCfg = path.join(prebuiltVenvDir, 'pyvenv.cfg');
 
     const hasVenv = fs.existsSync(pyvenvCfg);
-    hasPrebuiltDeps =
-      fs.existsSync(uvPath) && fs.existsSync(bunPath) && hasVenv;
+    hasPrebuiltDeps = fs.existsSync(uvPath) && hasVenv;
     if (hasPrebuiltDeps) {
       log.info(
         '[PRE-CHECK] Prebuilt dependencies found, skipping installation check'
@@ -3750,7 +3762,6 @@ async function createWindowInternal() {
   }
 
   const uvExists = await isBinaryExists('uv');
-  const bunExists = await isBinaryExists('bun');
 
   // Check if installation was previously completed
   const backendPath = getBackendPath();
@@ -3767,7 +3778,6 @@ async function createWindowInternal() {
     : !versionExists ||
       savedVersion !== currentVersion ||
       !uvExists ||
-      !bunExists ||
       !installationCompleted ||
       !venvExists;
 
@@ -3776,7 +3786,6 @@ async function createWindowInternal() {
     versionExists,
     versionMatch: savedVersion === currentVersion,
     uvExists,
-    bunExists,
     installationCompleted,
     venvExists,
     venvPath,
@@ -3889,8 +3898,7 @@ async function createWindowInternal() {
 
   // Show window now that content is loaded (or timeout reached)
   if (win && !win.isDestroyed()) {
-    if (startupWindowState.shouldMaximize) win.maximize();
-    else win.show();
+    showRestoredWindow(win, startupWindowState.shouldMaximize);
     log.info('Window shown after content loaded');
   }
 
@@ -4018,6 +4026,8 @@ function installPreviewGuestGuards(appWindow: BrowserWindow): void {
       'preview-guest'
     );
     contents.once('destroyed', disposeGuestContextMenu);
+    // A click in a guest must make its Session active; the page can't see it.
+    forwardPreviewGuestPresses(contents, appWindow.webContents);
 
     const preventUnsafeNavigation = (
       event: Electron.Event,

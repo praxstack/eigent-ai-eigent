@@ -63,10 +63,10 @@ class TestToolController:
             return_value=mock_toolkit,
         ):
             result = await install_tool("notion")
-        assert result["success"] is True
+        assert result["success"] is False
         assert result["tools"] == []
         assert result["count"] == 0
-        assert "warning" in result
+        assert "Notion" in result["message"]
 
     @pytest.mark.asyncio
     async def test_install_notion_tool_get_tools_failure(self):
@@ -79,10 +79,11 @@ class TestToolController:
             return_value=mock_toolkit,
         ):
             result = await install_tool("notion")
-        assert result["success"] is True
+        assert result["success"] is False
         assert result["tools"] == []
         assert result["count"] == 0
-        assert "warning" in result
+        assert "Notion" in result["message"]
+        mock_toolkit.disconnect.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_install_notion_tool_disconnect_failure(self):
@@ -97,9 +98,9 @@ class TestToolController:
         ):
             result = await install_tool("notion")
         assert result["success"] is True
-        assert result["tools"] == []
-        assert result["count"] == 0
-        assert "warning" in result
+        # The sign-in is saved by then, so closing the connection can't undo it
+        assert result["tools"] == ["test_tool"]
+        assert result["count"] == 1
 
     @pytest.mark.asyncio
     async def test_install_notion_tool_empty_tools(self):
@@ -224,6 +225,85 @@ class TestToolController:
         is_cdp_url_available.assert_called_once_with("http://worker-17:9222")
 
 
+LINKEDIN_ERROR_TEXT = "connection to internal-host-1234 refused"
+
+
+@pytest.mark.unit
+class TestLinkedInErrorResponses:
+    """LinkedIn setup answers with fixed messages and logs the details."""
+
+    @pytest.fixture(autouse=True)
+    def linkedin(self, monkeypatch):
+        toolkit = tool_controller.LinkedInToolkit
+        monkeypatch.setattr(toolkit, "__init__", lambda *_args: None)
+        monkeypatch.setattr(toolkit, "get_tools", lambda _self: [])
+        monkeypatch.setattr(toolkit, "is_authenticated", lambda: True)
+        monkeypatch.setattr(toolkit, "is_token_expired", lambda: False)
+        monkeypatch.setattr(toolkit, "is_token_expiring_soon", lambda: False)
+        monkeypatch.setattr(toolkit, "save_token", lambda _data: True)
+        return toolkit
+
+    @staticmethod
+    def fail(*_args, **_kwargs):
+        raise RuntimeError(LINKEDIN_ERROR_TEXT)
+
+    @staticmethod
+    def post(client, path):
+        return client.post(path, json={"access_token": "test-token"})
+
+    @staticmethod
+    def assert_logged(caplog):
+        assert any(
+            record.exc_info and LINKEDIN_ERROR_TEXT in str(record.exc_info[1])
+            for record in caplog.records
+        )
+
+    @pytest.mark.parametrize(
+        "path", ["/install/tool/linkedin", "/linkedin/save-token"]
+    )
+    def test_profile_failure(
+        self, path, linkedin, client: TestClient, monkeypatch, caplog
+    ):
+        monkeypatch.setattr(linkedin, "get_profile", self.fail)
+
+        response = self.post(client, path)
+
+        assert response.status_code == 200
+        assert response.json()["success"] is True
+        assert response.json()["profile"] is None
+        assert LINKEDIN_ERROR_TEXT not in response.text
+        self.assert_logged(caplog)
+
+    def test_profile_error_message_is_fixed(self, linkedin, monkeypatch):
+        monkeypatch.setattr(linkedin, "get_profile", self.fail)
+
+        assert linkedin("install_auth").get_profile_safe() == {
+            "error": "Failed to get LinkedIn profile"
+        }
+
+    @pytest.mark.parametrize(
+        ("path", "success"),
+        [("/install/tool/linkedin", False), ("/linkedin/save-token", True)],
+    )
+    def test_toolkit_failure(
+        self,
+        path,
+        success,
+        linkedin,
+        client: TestClient,
+        monkeypatch,
+        caplog,
+    ):
+        monkeypatch.setattr(linkedin, "get_tools", self.fail)
+
+        response = self.post(client, path)
+
+        assert response.status_code == 200
+        assert response.json()["success"] is success
+        assert LINKEDIN_ERROR_TEXT not in response.text
+        self.assert_logged(caplog)
+
+
 @pytest.mark.integration
 class TestToolControllerIntegration:
     """Integration tests for tool controller."""
@@ -278,9 +358,8 @@ class TestToolControllerIntegration:
             response = client.post(f"/install/tool/{tool_name}")
             assert response.status_code == 200
             data = response.json()
-            assert data["success"] is True
+            assert data["success"] is False
             assert data["tools"] == []
-            assert "warning" in data
 
     def test_launch_cdp_browser_endpoint_integration(
         self, client: TestClient, monkeypatch: pytest.MonkeyPatch
@@ -392,11 +471,11 @@ class TestToolControllerErrorCases:
             "app.controller.tool_controller.NotionMCPToolkit",
             return_value=mock_toolkit,
         ):
-            # Inner except catches the AttributeError and returns success with empty tools
+            # Inner except catches the AttributeError and reports no connection
             result = await install_tool("notion")
-        assert result["success"] is True
+        assert result["success"] is False
         assert result["tools"] == []
-        assert "warning" in result
+        assert "Notion" in result["message"]
 
     @pytest.mark.asyncio
     async def test_install_tool_with_none_toolkit(self):
@@ -406,9 +485,9 @@ class TestToolControllerErrorCases:
         ):
             # Inner except catches AttributeError on None.connect()
             result = await install_tool("notion")
-        assert result["success"] is True
+        assert result["success"] is False
         assert result["tools"] == []
-        assert "warning" in result
+        assert "Notion" in result["message"]
 
     @pytest.mark.asyncio
     async def test_install_tool_with_special_characters_in_name(self):
@@ -444,6 +523,6 @@ class TestToolControllerErrorCases:
         ):
             # Inner except catches the AttributeError from tools[2].func
             result = await install_tool("notion")
-        assert result["success"] is True
+        assert result["success"] is False
         assert result["tools"] == []
-        assert "warning" in result
+        assert "Notion" in result["message"]

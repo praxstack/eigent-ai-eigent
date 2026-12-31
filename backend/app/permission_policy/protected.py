@@ -36,6 +36,9 @@ _PRIVATE_DIRS = {
     ".1password",
     ".op",
     "keychains",
+    # mcp-remote's default sign-in store, used by the Notion connector and
+    # by remote tool servers: ~/.mcp-auth/mcp-remote-*/<hash>_tokens.json
+    ".mcp-auth",
 }
 _PRIVATE_NAMES = {
     ".netrc",
@@ -216,6 +219,12 @@ def _private_location(value: str) -> bool:
         for size in (2, 3)
         for index in range(len(parts) - size + 1)
     )
+
+
+def is_protected_location(path: str) -> bool:
+    """Check only how a path is written, without reading the disk."""
+
+    return _private_location(path)
 
 
 def _holds_private_key(path: Path) -> bool:

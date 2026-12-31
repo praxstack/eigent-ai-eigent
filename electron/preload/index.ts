@@ -53,6 +53,10 @@ import {
   type NativeMenuLocale,
 } from '../../src/shared/nativeMenu';
 import {
+  isGuestWebContentsId,
+  PREVIEW_GUEST_POINTER_DOWN_CHANNEL,
+} from '../../src/shared/previewGuestPointer';
+import {
   isSubframeLoadFailure,
   SUBFRAME_LOAD_FAILED_CHANNEL,
   type SubframeLoadFailure,
@@ -208,6 +212,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.off(SUBFRAME_LOAD_FAILED_CHANNEL, listener);
     };
   },
+  onPreviewGuestPointerDown: (
+    callback: (guestWebContentsId: number) => void
+  ) => {
+    const listener = (_event: Electron.IpcRendererEvent, guestId: unknown) => {
+      if (isGuestWebContentsId(guestId)) callback(guestId);
+    };
+    ipcRenderer.on(PREVIEW_GUEST_POINTER_DOWN_CHANNEL, listener);
+    return () => {
+      ipcRenderer.off(PREVIEW_GUEST_POINTER_DOWN_CHANNEL, listener);
+    };
+  },
   setNativeMenuLocale: (locale: NativeMenuLocale) =>
     ipcRenderer.send(NATIVE_MENU_LOCALE_CHANNEL, locale),
   getPlatform: () => process.platform,
@@ -330,6 +345,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke(BRAIN_STREAM_RELAY_CANCEL_CHANNEL, streamId),
   getDesktopInstanceId: (legacyRendererId?: string) =>
     ipcRenderer.invoke('get-desktop-instance-id', legacyRendererId),
+  getDesktopDeviceName: () => ipcRenderer.invoke('get-desktop-device-name'),
   restartBackend: () => ipcRenderer.invoke('restart-backend'),
   onInstallDependenciesStart: (callback: () => void) => {
     ipcRenderer.on('install-dependencies-start', callback);
